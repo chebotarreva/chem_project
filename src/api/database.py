@@ -16,7 +16,7 @@ class DatabaseManager:
         db_molecule = Molecule(
             id=molecule.id,
             smiles=molecule.smiles,  # type: ignore
-            name=molecule.name  # type: ignore
+            name=molecule.name,  # type: ignore
         )
         self.db.add(db_molecule)
         self.db.commit()
