@@ -13,10 +13,11 @@ class DatabaseManager:
         self.db = db
 
     def create_molecule(self, molecule: MoleculeCreate) -> Molecule:
+        # Явно игнорируем проверку типов для SQLAlchemy
         db_molecule = Molecule(
             id=molecule.id,
-            smiles=molecule.smiles,  # type: ignore
-            name=molecule.name,  # type: ignore
+            smiles=str(molecule.smiles),  # Явное преобразование
+            name=str(molecule.name) if molecule.name else "",  # Явное преобразование
         )
         self.db.add(db_molecule)
         self.db.commit()
@@ -30,20 +31,27 @@ class DatabaseManager:
             return MoleculeResponse.model_validate(db_molecule)
         return None
 
-    def get_all_molecules(self, skip: int = 0, limit: int = 10, search: Optional[str] = None) -> List[MoleculeResponse]:
+    def get_all_molecules(
+        self, skip: int = 0, limit: int = 10, search: Optional[str] = None
+    ) -> List[MoleculeResponse]:
         """Получить все молекулы с пагинацией"""
         query = self.db.query(Molecule)
 
         # Если есть поисковый запрос
         if search:
-            query = query.filter(Molecule.name.ilike(f"%{search}%") | Molecule.smiles.ilike(f"%{search}%"))
+            query = query.filter(
+                Molecule.name.ilike(f"%{search}%")
+                | Molecule.smiles.ilike(f"%{search}%")
+            )
 
         # Пагинация
         db_molecules = query.offset(skip).limit(limit).all()
 
         return [MoleculeResponse.model_validate(mol) for mol in db_molecules]
 
-    def update_molecule(self, molecule_id: int, molecule_update: MoleculeCreate) -> Optional[MoleculeResponse]:
+    def update_molecule(
+        self, molecule_id: int, molecule_update: MoleculeCreate
+    ) -> Optional[MoleculeResponse]:
         """Обновить молекулу"""
         db_molecule = self.db.query(Molecule).filter(Molecule.id == molecule_id).first()
 
@@ -74,7 +82,9 @@ class DatabaseManager:
         """Получить общее количество молекул"""
         return self.db.query(Molecule).count()  # type: ignore
 
-    def search_by_substructure(self, substructure_smiles: str) -> List[MoleculeResponse]:
+    def search_by_substructure(
+        self, substructure_smiles: str
+    ) -> List[MoleculeResponse]:
         """Поиск молекул по субструктуре (будем использовать позже)"""
         # Пока просто получаем все молекулы
         # В следующем шаге интегрируем RDKit

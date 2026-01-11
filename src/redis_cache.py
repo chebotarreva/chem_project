@@ -90,7 +90,9 @@ def invalidate_cache(pattern: str = "*") -> bool:
         keys = cache.keys(pattern)
         if keys:
             cache.client.delete(*keys)
-            logger.info(f"Инвалидирован кеш по шаблону: {pattern}, удалено ключей: {len(keys)}")
+            logger.info(
+                f"Инвалидирован кеш по шаблону: {pattern}, удалено ключей: {len(keys)}"
+            )
         return True
     except Exception as e:
         logger.error(f"Ошибка инвалидации кеша: {e}")
@@ -119,7 +121,9 @@ def cached(ttl: int = 300, key_prefix: str = "") -> Callable:
             for k, v in kwargs.items():
                 key_parts.append(f"{k}={v}")
 
-            cache_key = hashlib.md5(":".join(str(p) for p in key_parts).encode()).hexdigest()
+            cache_key = hashlib.md5(
+                ":".join(str(p) for p in key_parts).encode()
+            ).hexdigest()
             full_key = f"cache:{key_prefix}:{cache_key}"
 
             # Пробуем получить из кеша
