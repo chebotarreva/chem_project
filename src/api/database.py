@@ -12,24 +12,16 @@ class DatabaseManager:
     def __init__(self, db: Session):
         self.db = db
 
-    def create_molecule(self, molecule: MoleculeCreate) -> MoleculeResponse:
-        """Создать новую молекулу"""
-        # Проверяем, существует ли молекула с таким ID
-        existing = self.get_molecule_by_id(molecule.id)
-        if existing:
-            raise ValueError(f"Молекула с id={molecule.id} уже существует")
-
-        # Создаем запись в базе
+    def create_molecule(self, molecule: MoleculeCreate) -> Molecule:
         db_molecule = Molecule(
             id=molecule.id,
             smiles=molecule.smiles,  # type: ignore
-            name=molecule.name,  # type: ignore
+            name=molecule.name  # type: ignore
         )
         self.db.add(db_molecule)
         self.db.commit()
         self.db.refresh(db_molecule)
-
-        return MoleculeResponse.model_validate(db_molecule)
+        return db_molecule
 
     def get_molecule_by_id(self, molecule_id: int) -> Optional[MoleculeResponse]:
         """Получить молекулу по ID"""
