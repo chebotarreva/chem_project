@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chemical Molecules API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        h1 {
+            color: #333;
+            border-bottom: 2px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        .endpoint {
+            background: #f4f4f4;
+            padding: 10px;
+            margin: 10px 0;
+            border-left: 4px solid #4CAF50;
+        }
+        a {
+            color: #4CAF50;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        .button {
+            display: inline-block;
+            background: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            margin: 10px 5px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 Chemical Molecules API</h1>
+    <p>Добро пожаловать в API для хранения и поиска химических молекул!</p>
+
+    <h2>Быстрые ссылки:</h2>
+    <p>
+        <a href="/docs" class="button"> Swagger документация</a>
+        <a href="/health" class="button">️ Проверка здоровья</a>
+    </p>
+
+    <h2>Доступные эндпоинты:</h2>
+
+    <div class="endpoint">
+        <strong>GET /health</strong> - Проверка работы API, БД и Redis
+    </div>
+
+    <div class="endpoint">
+        <strong>POST /search/</strong> - Поиск молекул по субструктуре<br>
+        <em>Пример:</em> {"substructure": "c1ccccc1"}
+    </div>
+
+    <div class="endpoint">
+        <strong>GET /molecules/</strong> - Список всех молекул (с пагинацией)
+    </div>
+
+    <div class="endpoint">
+        <strong>POST /molecules/</strong> - Добавить новую молекулу
+    </div>
+
+    <div class="endpoint">
+        <strong>GET /cache/stats</strong> - Статистика Redis кеша
+    </div>
+
+    <h2>О проекте:</h2>
+    <p>Этот проект позволяет хранить химические молекулы в формате SMILES и выполнять субструктурный поиск с использованием RDKit.</p>
+
+    <footer>
+        <p>Проект YADRO 2025 | Версия 1.0.0</p>
+    </footer>
+</body>
+</html>
