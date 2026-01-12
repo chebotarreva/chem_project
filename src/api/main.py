@@ -92,26 +92,31 @@ async def root():
 
 
 @app.post(
-    "/molecules/", response_model=MoleculeResponse, status_code=status.HTTP_201_CREATED, summary="Добавить новую молекулу"
+    "/molecules/", response_model=MoleculeResponse, status_code=status.HTTP_201_CREATED,
+    summary="Добавить новую молекулу"
 )
 async def create_molecule(molecule: MoleculeCreate, db: Session = Depends(get_db)):
     """Добавить новую молекулу в базу данных"""
+    from src.db.models import Molecule  # Явный импорт
+
     try:
-        db_manager = DatabaseManager(db)
-        result = db_manager.create_molecule(molecule)
-        logger.info(f"Создана молекула: id={result.id}, name={result.name}")
+        # Создаем SQLAlchemy объект без поля id
+        db_molecule = Molecule(
+            smiles=molecule.smiles,
+            name=molecule.name
+        )
+        db.add(db_molecule)
+        db.commit()
+        db.refresh(db_molecule)
+        logger.info(f"Создана молекула: id={db_molecule.id}, name={db_molecule.name}")
 
-        # Инвалидируем кеш поиска при добавлении новой молекулы
+        # Инвалидируем кеш
         invalidate_cache("search:*")
-        logger.debug("Кеш поиска инвалидирован")
 
-        return result
-    except ValueError as e:
-        logger.error(f"Ошибка создания молекулы: {e}")
-        raise HTTPException(status_code=400, detail=str(e))
+        return db_molecule
     except Exception as e:
-        logger.error(f"Неизвестная ошибка: {e}")
-        raise HTTPException(status_code=500, detail="Внутренняя ошибка сервера")
+        logger.error(f"Ошибка создания молекулы: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/molecules/{molecule_id}", response_model=MoleculeResponse, summary="Получить молекулу по ID")
@@ -129,8 +134,9 @@ async def read_molecule(molecule_id: int, db: Session = Depends(get_db)):
 @app.put("/molecules/{molecule_id}", response_model=MoleculeResponse, summary="Обновить молекулу")
 async def update_molecule(molecule_id: int, molecule: MoleculeCreate, db: Session = Depends(get_db)):
     """Обновить информацию о молекуле"""
-    if molecule_id != molecule.id:
-        raise HTTPException(status_code=400, detail="ID в пути и теле запроса не совпадают")
+    # УДАЛИ проверку на соответствие ID - в MoleculeCreate его больше нет
+    # if molecule_id != molecule.id:
+    #     raise HTTPException(status_code=400, detail="ID в пути и теле запроса не совпадают")
 
     db_manager = DatabaseManager(db)
     updated = db_manager.update_molecule(molecule_id, molecule)
@@ -139,10 +145,7 @@ async def update_molecule(molecule_id: int, molecule: MoleculeCreate, db: Sessio
         raise HTTPException(status_code=404, detail=f"Молекула с id={molecule_id} не найдена")
 
     logger.info(f"Обновлена молекула: id={molecule_id}")
-
-    # Инвалидируем кеш поиска при обновлении молекулы
     invalidate_cache("search:*")
-
     return updated
 
 

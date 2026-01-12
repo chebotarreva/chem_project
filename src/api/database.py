@@ -1,7 +1,5 @@
 from typing import List, Optional
-
 from sqlalchemy.orm import Session
-
 from src.api.models import MoleculeCreate, MoleculeResponse
 from src.db.models import Molecule
 
@@ -13,11 +11,10 @@ class DatabaseManager:
         self.db = db
 
     def create_molecule(self, molecule: MoleculeCreate) -> Molecule:
-        # Явно игнорируем проверку типов для SQLAlchemy
+        """Создать молекулу в БД"""
         db_molecule = Molecule(
-            id=molecule.id,
-            smiles=str(molecule.smiles),  # Явное преобразование
-            name=str(molecule.name) if molecule.name else "",  # Явное преобразование
+            smiles=molecule.smiles,  # molecule.smiles уже строка
+            name=molecule.name if molecule.name else None  # передаем None если пусто
         )
         self.db.add(db_molecule)
         self.db.commit()
@@ -58,13 +55,13 @@ class DatabaseManager:
         if not db_molecule:
             return None
 
-        # Обновляем поля
+        # Обновляем только переданные поля
         db_molecule.smiles = molecule_update.smiles
-        db_molecule.name = molecule_update.name
+        if molecule_update.name is not None:  # разрешаем установить пустое имя
+            db_molecule.name = molecule_update.name
 
         self.db.commit()
         self.db.refresh(db_molecule)
-
         return MoleculeResponse.model_validate(db_molecule)
 
     def delete_molecule(self, molecule_id: int) -> bool:

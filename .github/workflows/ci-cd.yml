@@ -27,7 +27,7 @@ jobs:
     
     - name: Run BASIC import test (no Redis, no PostgreSQL)
       run: |
-        echo "🧪 Только проверка импортов..."
+        echo "Выполняется проверка импортов."
         python -c "
         import sys
         sys.path.append('src')
@@ -35,9 +35,9 @@ jobs:
         # 1. Проверяем основные импорты
         try:
             from main import substructure_search, validate_smiles
-            print('✅ Основные модули импортируются')
+            print('УСПЕХ! Основные модули импортируются.')
         except Exception as e:
-            print(f'❌ Ошибка: {e}')
+            print(f'ОШИБКА: {e}')
             sys.exit(1)
         
         # 2. Быстрая проверка поиска (без базы данных)
@@ -45,40 +45,40 @@ jobs:
         result = substructure_search(test_molecules, 'c1ccccc1')
         
         if 'c1ccccc1' in result:
-            print('✅ Функция поиска работает')
+            print('УСПЕХ! Функция поиска работает.')
         else:
-            print('❌ Функция поиска не работает')
+            print('ОШИБКА: функция поиска не работает.')
             sys.exit(1)
         
-        print('🎉 Базовые тесты пройдены!')
+        print('УСПЕХ! Базовые тесты пройдены!')
         "
     
     - name: Check README exists
       run: |
         if [ -f "README.md" ]; then
-          echo "✅ README.md существует"
-          echo "📄 Первые 5 строк README:"
+          echo "УСПЕХ! README.md существует."
+          echo "Вот первые 5 строк файла README:"
           head -5 README.md
         else
-          echo "❌ README.md не найден"
+          echo "ОШИБКА: README.md не найден."
           exit 1
         fi
     
     - name: Check Docker files exist
       run: |
         echo "🔍 Проверка основных файлов..."
-        [ -f "Dockerfile" ] && echo "✅ Dockerfile существует" || echo "⚠️  Dockerfile отсутствует"
-        [ -f "docker-compose.yml" ] && echo "✅ docker-compose.yml существует" || echo "⚠️  docker-compose.yml отсутствует"
-        [ -f "requirements.txt" ] && echo "✅ requirements.txt существует" || echo "⚠️  requirements.txt отсутствует"
+        [ -f "Dockerfile" ] && echo "УСПЕХ! Dockerfile существует." || echo "ОШИБКА: Dockerfile отсутствует"
+        [ -f "docker-compose.yml" ] && echo "УСПЕХ! docker-compose.yml существует." || echo "ОШИБКА: docker-compose.yml отсутствует"
+        [ -f "requirements.txt" ] && echo "УСПЕХ! requirements.txt существует." || echo "ОШИБКА: requirements.txt отсутствует"
         
     - name: Final success
       run: |
         echo "========================================="
-        echo "✅ CI/CD ПРОШЕЛ УСПЕШНО!"
+        echo "УРААА! CI/CD ПРОШЕЛ УСПЕШНО!"
         echo "========================================="
         echo "Что проверено:"
-        echo "1. ✅ Код импортируется"
-        echo "2. ✅ Функция поиска работает"
-        echo "3. ✅ Основные файлы проекта на месте"
+        echo "1. Код импортируется"
+        echo "2. Функция поиска работает"
+        echo "3. Основные файлы проекта на месте"
         echo ""
-        echo "🚀 Твой проект ГОТОВ!"
+        echo "ну вроде бы проект готов :)"

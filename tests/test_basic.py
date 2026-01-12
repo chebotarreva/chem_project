@@ -17,9 +17,9 @@ def test_imports():
         from src.main import substructure_search
         from src.config import settings
         assert app is not None
-        print("✅ Все модули импортируются успешно")
+        print("УСПЕХ! Все модули импортируются успешно")
     except ImportError as e:
-        print(f"❌ Ошибка импорта: {e}")
+        print(f"ОШИБКА импорта: {e}")
         raise
 
 
@@ -35,7 +35,7 @@ def test_smiles_validation():
     assert validate_smiles("XYZ") == False
     assert validate_smiles("") == False
 
-    print("✅ Валидация SMILES работает корректно")
+    print("УСПЕХ! Валидация SMILES работает корректно")
 
 
 def test_substructure_search_basic():
@@ -49,11 +49,11 @@ def test_substructure_search_basic():
     assert "c1ccccc1" in result
     assert len(result) == 1
 
-    print("✅ Функция поиска работает корректно")
+    print("УСПЕХ! Функция поиска работает корректно")
 
 
 if __name__ == "__main__":
     test_imports()
     test_smiles_validation()
     test_substructure_search_basic()
-    print("🎉 Все тесты пройдены успешно!")
+    print("УРА! Все тесты пройдены успешно!")

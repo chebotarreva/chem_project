@@ -79,7 +79,7 @@ def substructure_search_task(self, substructure_smiles: str):
         }
 
     except Exception as e:
-        logger.error(f"Ошибка в задаче поиска: {e}")
+        logger.error(f"ОШИБКА в задаче поиска: {e}")
         raise
     finally:
         db.close()
