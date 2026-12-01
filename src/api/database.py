@@ -1,89 +1,66 @@
-from typing import List, Optional
 from sqlalchemy.orm import Session
+
 from src.api.models import MoleculeCreate, MoleculeResponse
 from src.db.models import Molecule
+from src.main import substructure_search
 
 
 class DatabaseManager:
-    """Менеджер для работы с базой данных"""
-
     def __init__(self, db: Session):
         self.db = db
 
     def create_molecule(self, molecule: MoleculeCreate) -> Molecule:
-        """Создать молекулу в БД"""
-        db_molecule = Molecule(
-            smiles=molecule.smiles,  # molecule.smiles уже строка
-            name=molecule.name if molecule.name else None  # передаем None если пусто
-        )
-        self.db.add(db_molecule)
+        row = Molecule(smiles=molecule.smiles, name=molecule.name)
+        self.db.add(row)
         self.db.commit()
-        self.db.refresh(db_molecule)
-        return db_molecule
+        self.db.refresh(row)
+        return row
 
-    def get_molecule_by_id(self, molecule_id: int) -> Optional[MoleculeResponse]:
-        """Получить молекулу по ID"""
-        db_molecule = self.db.query(Molecule).filter(Molecule.id == molecule_id).first()
-        if db_molecule:
-            return MoleculeResponse.model_validate(db_molecule)
-        return None
+    def get_molecule_by_id(self, molecule_id: int) -> Molecule | None:
+        return self.db.get(Molecule, molecule_id)
+
+    def _molecules(self, search: str | None = None):
+        query = self.db.query(Molecule)
+        if search:
+            pattern = f"%{search}%"
+            query = query.filter(Molecule.name.ilike(pattern) | Molecule.smiles.ilike(pattern))
+        return query
 
     def get_all_molecules(
-        self, skip: int = 0, limit: int = 10, search: Optional[str] = None
-    ) -> List[MoleculeResponse]:
-        """Получить все молекулы с пагинацией"""
-        query = self.db.query(Molecule)
+        self, skip: int = 0, limit: int | None = 10, search: str | None = None
+    ) -> list[Molecule]:
+        return self._molecules(search).order_by(Molecule.id).offset(skip).limit(limit).all()
 
-        # Если есть поисковый запрос
-        if search:
-            query = query.filter(
-                Molecule.name.ilike(f"%{search}%")
-                | Molecule.smiles.ilike(f"%{search}%")
-            )
+    def count_molecules(self, search: str | None = None) -> int:
+        return self._molecules(search).count()
 
-        # Пагинация
-        db_molecules = query.offset(skip).limit(limit).all()
-
-        return [MoleculeResponse.model_validate(mol) for mol in db_molecules]
-
-    def update_molecule(
-        self, molecule_id: int, molecule_update: MoleculeCreate
-    ) -> Optional[MoleculeResponse]:
-        """Обновить молекулу"""
-        db_molecule = self.db.query(Molecule).filter(Molecule.id == molecule_id).first()
-
-        if not db_molecule:
+    def update_molecule(self, molecule_id: int, molecule: MoleculeCreate) -> Molecule | None:
+        row = self.get_molecule_by_id(molecule_id)
+        if row is None:
             return None
 
-        # Обновляем только переданные поля
-        db_molecule.smiles = molecule_update.smiles
-        if molecule_update.name is not None:  # разрешаем установить пустое имя
-            db_molecule.name = molecule_update.name
-
+        row.smiles = molecule.smiles
+        if molecule.name is not None:
+            row.name = molecule.name
         self.db.commit()
-        self.db.refresh(db_molecule)
-        return MoleculeResponse.model_validate(db_molecule)
+        self.db.refresh(row)
+        return row
 
     def delete_molecule(self, molecule_id: int) -> bool:
-        """Удалить молекулу"""
-        db_molecule = self.db.query(Molecule).filter(Molecule.id == molecule_id).first()
-
-        if not db_molecule:
+        row = self.get_molecule_by_id(molecule_id)
+        if row is None:
             return False
 
-        self.db.delete(db_molecule)
+        self.db.delete(row)
         self.db.commit()
         return True
 
-    def count_molecules(self) -> int:
-        """Получить общее количество молекул"""
-        return self.db.query(Molecule).count()  # type: ignore
 
-    def search_by_substructure(
-        self, substructure_smiles: str
-    ) -> List[MoleculeResponse]:
-        """Поиск молекул по субструктуре (будем использовать позже)"""
-        # Пока просто получаем все молекулы
-        # В следующем шаге интегрируем RDKit
-        all_molecules = self.db.query(Molecule).all()
-        return [MoleculeResponse.model_validate(mol) for mol in all_molecules]
+def find_molecules(molecules: list[Molecule], substructure: str) -> list[dict]:
+    smiles = [molecule.smiles for molecule in molecules]
+    matches = set(substructure_search(smiles, substructure))
+    return [
+        MoleculeResponse.model_validate(molecule).model_dump()
+        for molecule in molecules
+        if molecule.smiles in matches
+    ]

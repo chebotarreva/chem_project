@@ -10,8 +10,4 @@ class Molecule(Base):
     smiles = Column(String(1000), nullable=False)
     name = Column(String(255), nullable=True)
 
-    # Индексы для оптимизации поиска
-    __table_args__ = (Index("idx_smiles", "smiles"),)  # Индекс для поиска по SMILES
-
-    def __repr__(self):
-        return f"<Molecule(id={self.id}, name='{self.name}', smiles='{self.smiles[:20]}...')>"
+    __table_args__ = (Index("idx_smiles", "smiles"),)

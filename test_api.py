@@ -1,34 +1,8 @@
-import sys
+from src.api.main import app
+from src.api.models import MoleculeCreate
 
-sys.path.insert(0, '.')
 
-# Тест 1: Импорты
-try:
-    from src.api.main import app
-
-    print("FastAPI приложение импортировано")
-
-    from src.api.models import MoleculeCreate
-
-    print("Pydantic модели импортированы")
-
-    from src.db.session import SessionLocal
-
-    print("База данных импортирована")
-
-    print("\nВсе импорты работают!")
-
-except ImportError as e:
-    print(f"Ошибка импорта: {e}")
-    import traceback
-
-    traceback.print_exc()
-
-# Тест 2: Создание модели
-print("\n--- Тест Pydantic модели ---")
-try:
-    mol = MoleculeCreate(id=1, smiles="c1ccccc1", name="Бензол")
-    print(f"Модель создана: {mol}")
-    print(f"   id: {mol.id}, smiles: {mol.smiles}")
-except Exception as e:
-    print(f"Ошибка создания модели: {e}")
+if __name__ == "__main__":
+    print(f"приложение импортировано: {app.title}")
+    molecule = MoleculeCreate(smiles="c1ccccc1", name="бензол")
+    print(f"модель создана: {molecule}")

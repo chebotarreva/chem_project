@@ -1,21 +1,20 @@
-# В начале env.py добавьте:
-import os
-import sys
+from logging.config import fileConfig
 
-# Получаем абсолютный путь к корню проекта
-current_dir = os.path.dirname(os.path.abspath(__file__))
-project_root = os.path.abspath(os.path.join(current_dir, '..'))
+from alembic import context
 
-# Добавляем project_root в путь Python
-sys.path.insert(0, project_root)
+from src.config import settings
+from src.db.models import Base
+from src.db.session import engine
 
-# Теперь импортируем
-try:
-    from src.config import settings
-    from src.db.base import Base
-    print(f"✅ Импорт успешен: {settings.DATABASE_URL}")
-except ImportError as e:
-    print(f"⚠️  Ошибка импорта: {e}")
-    # Создаем Base здесь
-    from sqlalchemy.ext.declarative import declarative_base
-    Base = declarative_base()
+if context.config.config_file_name is not None:
+    fileConfig(context.config.config_file_name)
+
+if context.is_offline_mode():
+    context.configure(url=settings.DATABASE_URL, target_metadata=Base.metadata, literal_binds=True)
+    with context.begin_transaction():
+        context.run_migrations()
+else:
+    with engine.connect() as connection:
+        context.configure(connection=connection, target_metadata=Base.metadata)
+        with context.begin_transaction():
+            context.run_migrations()

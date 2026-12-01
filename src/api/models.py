@@ -1,50 +1,29 @@
-from typing import List, Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-class MoleculeBase(BaseModel):
-    """Базовая модель молекулы"""
-    smiles: str = Field(..., min_length=1, max_length=1000, description="SMILES строка молекулы")
-    name: Optional[str] = Field(None, max_length=255, description="Название молекулы")
+class MoleculeCreate(BaseModel):
+    smiles: str = Field(min_length=1, max_length=1000, description="строка SMILES молекулы")
+    name: str | None = Field(default=None, max_length=255, description="название молекулы")
 
     @field_validator("smiles")
     @classmethod
-    def validate_smiles(cls, v: str) -> str:
-        """Валидация SMILES строки"""
-        if not v or v.isspace():
-            raise ValueError("SMILES не может быть пустым")
-        return v
+    def check_smiles(cls, smiles: str) -> str:
+        if not smiles.strip():
+            raise ValueError("строка SMILES не может быть пустой")
+        return smiles
 
 
-class MoleculeCreate(MoleculeBase):
-    """Модель для СОЗДАНИЯ молекулы (POST запрос)"""
-    # Обрати внимание: здесь НЕТ поля id!
-    # При создании ID генерируется автоматически в БД
-    pass
-
-
-class MoleculeResponse(MoleculeBase):
-    """Модель для ОТВЕТА (GET запрос)"""
-    id: int = Field(..., description="Уникальный идентификатор молекулы")
-
-    # Критически важно для Pydantic V2
-    model_config = {"from_attributes": True}
-
-
-class MoleculeUpdate(BaseModel):
-    """Модель для ОБНОВЛЕНИЯ молекулы (PUT запрос)"""
-    smiles: Optional[str] = Field(None, min_length=1, max_length=1000, description="SMILES строка молекулы")
-    name: Optional[str] = Field(None, max_length=255, description="Название молекулы")
+class MoleculeResponse(MoleculeCreate):
+    id: int = Field(description="идентификатор молекулы")
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SearchRequest(BaseModel):
-    """Модель для запроса поиска"""
-    substructure: str = Field(..., description="SMILES субструктуры для поиска")
+    substructure: str = Field(description="строка SMILES субструктуры")
 
 
 class MoleculesList(BaseModel):
-    """Модель для списка молекул с пагинацией"""
-    molecules: List[MoleculeResponse]
+    molecules: list[MoleculeResponse]
     total: int
     page: int
     page_size: int

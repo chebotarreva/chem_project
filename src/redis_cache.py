@@ -1,146 +1,70 @@
-import hashlib
 import json
 import logging
-import pickle
-from functools import wraps
-from typing import Any, Callable, Optional
 
-import redis
+from redis import Redis
+from redis.exceptions import RedisError
 
 from src.config import settings
 
 logger = logging.getLogger(__name__)
+SEARCH_GENERATION = "cache:search-generation"
 
 
 class RedisCache:
-    """Класс для работы с Redis кешем"""
-
     def __init__(self):
-        self.client = redis.Redis.from_url(settings.REDIS_URL)
-        self.is_connected = False
-        self._connect()
-
-    def _connect(self) -> None:
-        """Подключение к Redis"""
-        try:
-            self.client.ping()
-            self.is_connected = True
-            logger.info("Redis подключен успешно")
-        except Exception as e:
-            logger.error(f"Ошибка подключения к Redis: {e}")
-            self.is_connected = False
+        self.client = Redis.from_url(
+            settings.REDIS_URL, socket_connect_timeout=1, socket_timeout=1
+        )
 
     def health_check(self) -> bool:
-        """Проверка здоровья Redis"""
         try:
-            # Явно преобразуем результат в bool
             return bool(self.client.ping())
-        except Exception:
+        except RedisError:
             return False
 
-    def get(self, key: str) -> Optional[Any]:
-        """Получить значение по ключу"""
+    def search_key(self, substructure: str) -> str | None:
+        try:
+            generation = self.client.get(SEARCH_GENERATION) or b"0"
+            return f"search:{generation.decode()}:{substructure}"
+        except RedisError:
+            return None
+
+    def invalidate_search(self) -> bool:
+        try:
+            # поиск, начатый до изменения базы, сохранит результат под старым ключом
+            self.client.incr(SEARCH_GENERATION)
+            return True
+        except RedisError:
+            logger.debug("не удалось обновить кеш поиска", exc_info=True)
+            return False
+
+    def get(self, key: str) -> dict | None:
         try:
             data = self.client.get(key)
-            if data:
-                return pickle.loads(data)
-        except Exception as e:
-            logger.error(f"Ошибка получения из кеша: {e}")
+            if data is not None:
+                result = json.loads(data)
+                if isinstance(result, dict):
+                    return result
+        except (RedisError, ValueError):
+            logger.debug("не удалось прочитать кеш для ключа %s", key, exc_info=True)
         return None
 
-    def setex(self, key: str, ttl: int, value: Any) -> bool:
-        """Сохранить значение с TTL"""
+    def set(self, key: str, value: dict, ttl: int) -> None:
         try:
-            serialized = pickle.dumps(value)
-            result = self.client.setex(key, ttl, serialized)
-            return bool(result)
-        except Exception as e:
-            logger.error(f"Ошибка сохранения в Redis: {e}")
+            self.client.setex(key, ttl, json.dumps(value))
+        except RedisError:
+            logger.debug("не удалось сохранить кеш для ключа %s", key, exc_info=True)
+
+    def clear(self, *patterns: str) -> bool:
+        try:
+            for pattern in patterns:
+                keys = list(self.client.scan_iter(match=pattern))
+                if keys:
+                    self.client.delete(*keys)
+            return True
+        except RedisError:
+            logger.debug("не удалось очистить кеш", exc_info=True)
             return False
 
-    def delete(self, key: str) -> bool:
-        """Удалить ключ"""
-        try:
-            result = self.client.delete(key)
-            return bool(result)
-        except Exception as e:
-            logger.error(f"Ошибка удаления ключа: {e}")
-            return False
 
-    def keys(self, pattern: str = "*") -> list:
-        """Получить список ключей по шаблону"""
-        try:
-            keys = self.client.keys(pattern)
-            return [k.decode("utf-8") if isinstance(k, bytes) else k for k in keys]
-        except Exception as e:
-            logger.error(f"Ошибка получения ключей: {e}")
-            return []
-
-
-# Создаем глобальный экземпляр кеша
 cache = RedisCache()
-
-
-def invalidate_cache(pattern: str = "*") -> bool:
-    """Инвалидация кеша по шаблону"""
-    if not cache.is_connected:
-        return False
-
-    try:
-        keys = cache.keys(pattern)
-        if keys:
-            cache.client.delete(*keys)
-            logger.info(
-                f"Инвалидирован кеш по шаблону: {pattern}, удалено ключей: {len(keys)}"
-            )
-        return True
-    except Exception as e:
-        logger.error(f"Ошибка инвалидации кеша: {e}")
-        return False
-
-
-def cached(ttl: int = 300, key_prefix: str = "") -> Callable:
-    """Декоратор для кеширования результатов функций"""
-
-    def decorator(func: Callable) -> Callable:
-        @wraps(func)
-        def wrapper(*args, **kwargs) -> Any:
-            if not cache.is_connected:
-                return func(*args, **kwargs)
-
-            # Генерация ключа кеша
-            key_parts = [key_prefix, func.__module__, func.__name__]
-
-            # Сериализуем аргументы для ключа
-            for arg in args:
-                if hasattr(arg, "__dict__"):
-                    key_parts.append(json.dumps(arg.__dict__, sort_keys=True))
-                else:
-                    key_parts.append(str(arg))
-
-            for k, v in kwargs.items():
-                key_parts.append(f"{k}={v}")
-
-            cache_key = hashlib.md5(
-                ":".join(str(p) for p in key_parts).encode()
-            ).hexdigest()
-            full_key = f"cache:{key_prefix}:{cache_key}"
-
-            # Пробуем получить из кеша
-            cached_value = cache.get(full_key)
-            if cached_value is not None:
-                logger.debug(f"Кеш найден для ключа: {full_key}")
-                return cached_value
-
-            # Выполняем функцию если нет в кеше
-            result = func(*args, **kwargs)
-
-            # Сохраняем в кеш
-            cache.setex(full_key, ttl, result)
-            logger.debug(f"Кеш сохранен для ключа: {full_key}")
-
-            return result
-
-        return wrapper
-
-    return decorator

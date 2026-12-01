@@ -1,0 +1,11 @@
+# берём только файлы, которые используются при сборке
+*
+!requirements.txt
+!src/
+!src/**
+!alembic/
+!alembic/**
+!alembic.ini
+**/__pycache__/
+**/*.py[cod]
+**/.DS_Store
